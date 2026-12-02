@@ -109,6 +109,15 @@ jobs:
           (Path(os.environ["DEPENDENCY_METRICS_DIR"]) / "identity.json").write_text(serialized + "\n")
           PY
 
+      - name: Collect vcpkg compiler probe logs
+        if: failure() && steps.configure.outcome == 'failure'
+        continue-on-error: true
+        run: |
+          shopt -s nullglob
+          for log in "$VCPKG_ROOT"/buildtrees/detect_compiler/config-*-{out,err}.log; do
+            cp "$log" "$DEPENDENCY_METRICS_DIR/"
+          done
+
       - name: Upload dependency preparation measurements
         if: always()
         continue-on-error: true

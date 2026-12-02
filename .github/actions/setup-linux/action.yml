@@ -69,6 +69,21 @@ runs:
           git ninja-build pkg-config python3 python3-pip python3-venv tar unzip zip
         sudo chmod -R a+rX "$APT_CACHE_DIR"
 
+    - name: Select APT CMake and Ninja
+      shell: bash
+      run: |
+        # Hosted CMake 4.5.1 fails vcpkg's compiler probe with the LLVM preset.
+        # Prefer the APT tools over the image's tools in /usr/local/bin.
+        tool_bin="$RUNNER_TEMP/ptxsim-build-tools"
+        mkdir -p "$tool_bin"
+        for tool in cmake ctest ninja; do
+          "/usr/bin/$tool" --version
+          ln -sf "/usr/bin/$tool" "$tool_bin/$tool"
+        done
+        echo "$tool_bin" >> "$GITHUB_PATH"
+        # Keep vcpkg's nested CMake invocations on the same tools.
+        echo "VCPKG_FORCE_SYSTEM_BINARIES=1" >> "$GITHUB_ENV"
+
     - name: Save APT package cache
       if: inputs.writes-downloads == 'true' && steps.apt.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
