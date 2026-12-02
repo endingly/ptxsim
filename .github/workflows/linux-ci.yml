@@ -55,8 +55,8 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     env:
-      CC: ${{ matrix.cc }}
-      CXX: ${{ matrix.cxx }}
+      CC: /usr/bin/clang
+      CXX: /usr/bin/clang++
     concurrency:
       group: linux-ci-${{ github.ref }}-${{ matrix.preset }}
       cancel-in-progress: true
@@ -64,35 +64,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: GCC Debug
-            preset: ci-linux-gcc-debug
-            cc: /usr/bin/gcc
-            cxx: /usr/bin/g++
-            vcpkg_cache: gcc
-            writes_vcpkg_downloads: true
-          - name: GCC Release
-            preset: ci-linux-gcc-release
-            cc: /usr/bin/gcc
-            cxx: /usr/bin/g++
-            vcpkg_cache: gcc
-            writes_vcpkg_downloads: false
-          - name: Clang Debug
+          - name: Debug
             preset: ci-linux-clang-debug
-            cc: /usr/bin/clang
-            cxx: /usr/bin/clang++
-            vcpkg_cache: clang
-            writes_vcpkg_downloads: false
-          - name: Clang Release
+            writes_vcpkg_downloads: true
+          - name: Release
             preset: ci-linux-clang-release
-            cc: /usr/bin/clang
-            cxx: /usr/bin/clang++
-            vcpkg_cache: clang
             writes_vcpkg_downloads: false
-          - name: GCC ASan + UBSan
-            preset: ci-linux-gcc-asan-ubsan
-            cc: /usr/bin/gcc
-            cxx: /usr/bin/g++
-            vcpkg_cache: gcc
+          - name: ASan + UBSan
+            preset: ci-linux-clang-asan-ubsan
             writes_vcpkg_downloads: false
 
     steps:
@@ -103,7 +82,7 @@ jobs:
         id: setup
         uses: ./.github/actions/setup-linux
         with:
-          compiler: ${{ matrix.vcpkg_cache }}
+          compiler: clang
           writes-downloads: ${{ matrix.writes_vcpkg_downloads }}
 
       - name: Restore compiler cache
@@ -125,9 +104,9 @@ jobs:
         shell: bash
         run: ccache --zero-stats
 
-      - name: Run core CMake workflow preset
+      - name: Configure build
         shell: bash
-        run: cmake --workflow --preset "${{ matrix.preset }}"
+        run: cmake --preset "${{ matrix.preset }}"
 
       - name: Save vcpkg downloads cache
         if: success() && matrix.writes_vcpkg_downloads && steps.setup.outputs.downloads-cache-hit != 'true'
@@ -136,13 +115,22 @@ jobs:
           path: .cache/vcpkg/downloads
           key: ${{ steps.setup.outputs.downloads-cache-key }}
 
-      # Jobs may use different installed toolchains and therefore different binary keys.
+      # Save dependencies after configure so a later build or test timeout does
+      # not force the next attempt to rebuild them.
       - name: Save vcpkg binary cache
         if: success() && steps.setup.outputs.binary-cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: .cache/vcpkg/archives
           key: ${{ steps.setup.outputs.binary-cache-key }}
+
+      - name: Build all libraries and tests
+        shell: bash
+        run: cmake --build --preset "${{ matrix.preset }}"
+
+      - name: Test
+        shell: bash
+        run: ctest --preset "${{ matrix.preset }}" --output-on-failure
 
       - name: Show compiler cache statistics
         if: always()

@@ -62,9 +62,11 @@ runs:
           -o Dir::Cache::archives="$APT_CACHE_DIR" \
           -o Binary::apt::APT::Keep-Downloaded-Packages=true \
           install -y --no-install-recommends \
-          build-essential ccache clang clang-format cmake curl flex gcc g++ \
+          build-essential ccache clang clang-format cmake curl flex libclang-rt-dev \
           git ninja-build pkg-config python3 python3-pip python3-venv tar unzip zip
         sudo chmod -R a+rX "$APT_CACHE_DIR"
+        # Use the installed Ubuntu tools ahead of the runner's /usr/local/bin.
+        echo /usr/bin >> "$GITHUB_PATH"
 
     - name: Save APT package cache
       if: inputs.writes-downloads == 'true' && steps.apt.outputs.cache-hit != 'true'
